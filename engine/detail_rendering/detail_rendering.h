@@ -44,7 +44,7 @@ struct DetailRenderingSettings {
 	// 如果几何法线与计算法线之间的角度超过此角度，它们的朝向将被限制。
 	uint8_t max_deviation_degrees = 60;
 	// 如果启用，使用八面体压缩编码法线贴图，以少许质量为代价
-	// 大幅减少内存占用（每像素使用 2 字节而非 3 字节）。
+	// 大幅减少内存占用（每像素使用 2 字节而非 4 字节）。
 	bool octahedral_encoding_enabled = false;
 
 	static constexpr uint8_t MIN_DEVIATION_DEGREES = 1;

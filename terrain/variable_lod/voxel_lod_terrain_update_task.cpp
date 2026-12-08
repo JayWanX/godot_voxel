@@ -320,7 +320,11 @@ void send_mesh_requests(
 			auto mesh_block_it = lod.mesh_map_state.map.find(mesh_to_update.position);
 			// 在请求网格更新之前，数据块必须已被分配
 			VOXEL_ASSERT_CONTINUE(mesh_block_it != lod.mesh_map_state.map.end());
+
 			VoxelLodTerrainUpdateData::MeshBlockState &mesh_block = mesh_block_it->second;
+			// 出错时也要先清掉索引
+			mesh_block.update_list_index = -1;
+
 			// 这里获得的所有数据块必须处于已调度状态
 			VOXEL_ASSERT_CONTINUE(mesh_block.state == VoxelLodTerrainUpdateData::MESH_UPDATE_NOT_SENT);
 
@@ -385,7 +389,6 @@ void send_mesh_requests(
 			task_scheduler.push_main_task(task);
 
 			mesh_block.state = VoxelLodTerrainUpdateData::MESH_UPDATE_SENT;
-			mesh_block.update_list_index = -1;
 		}
 
 		lod.mesh_blocks_pending_update.clear();

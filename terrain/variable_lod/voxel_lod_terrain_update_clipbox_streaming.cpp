@@ -914,9 +914,28 @@ void unview_mesh_box(
 					mesh_block.cancellation_token.cancel();
 				}
 
-				if (mesh_block.update_list_index != -1) {
-					unordered_remove(lod.mesh_blocks_pending_update, mesh_block.update_list_index);
-					mesh_block.update_list_index = -1;
+				if (mesh_block.update_list_index >= 0) {
+					const unsigned int mv_index = mesh_block.update_list_index;
+#ifdef DEBUG_ENABLED
+					if (mv_index >= lod.mesh_blocks_pending_update.size() ||
+						lod.mesh_blocks_pending_update[mv_index].position != bpos) {
+						VOXEL_PRINT_ERROR("网格块的 update_list_index 与待更新列表不匹配");
+					} else
+#endif
+					{
+						unordered_remove(lod.mesh_blocks_pending_update, mv_index);
+						mesh_block.update_list_index = -1;
+						if (mv_index < lod.mesh_blocks_pending_update.size()) {
+							// 最后一个元素被移到了这个槽位，需要更新它的索引
+							const Vector3i mv_pos = lod.mesh_blocks_pending_update[mv_index].position;
+							auto mv_it = lod.mesh_map_state.map.find(mv_pos);
+							if (mv_it != lod.mesh_map_state.map.end()) {
+								mv_it->second.update_list_index = mv_index;
+							} else {
+								VOXEL_PRINT_ERROR("从待更新列表查到的网格块未找到");
+							}
+						}
+					}
 				}
 
 				// TODO 如果一个观察者导致卸载，随后另一个观察者又更新并本会保持网格加载，

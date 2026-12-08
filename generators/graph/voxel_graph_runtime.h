@@ -97,6 +97,10 @@ public:
 		// 从此索引开始的操作将不再仅依赖于外部组。
 		unsigned int inner_group_start_index = 0;
 
+		// 内部组第一个操作所使用的 constant fill 的索引。此索引之前的 fill 属于外部组的操作，
+		// 跳过外部组时也必须一并跳过。
+		unsigned int inner_group_start_constant_fill_index = 0;
+
 		struct ConstantFill {
 			float *data = nullptr;
 			float value = 0;
@@ -112,6 +116,7 @@ public:
 			operations.clear();
 			debug_nodes.clear();
 			inner_group_start_index = 0;
+			inner_group_start_constant_fill_index = 0;
 			constant_fills.clear();
 		}
 	};

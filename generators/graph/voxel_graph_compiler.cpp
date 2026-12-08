@@ -1473,7 +1473,11 @@ namespace {
 // 以便在生成数据块时将它们移到外层循环中，减少运行次数。
 // 将它们全部移到开头。
 // `order` 是先前计算出的每个节点的执行顺序。
-uint32_t move_outer_group_operations_up(StdVector<uint32_t> &order, const ProgramGraph &graph) {
+uint32_t move_outer_group_operations_up(
+		StdVector<uint32_t> &order,
+		const ProgramGraph &graph,
+		const NodeTypeDB &type_db
+) {
 	VOXEL_PROFILE_SCOPE();
 	StdVector<uint32_t> immediate_deps;
 	StdUnorderedSet<uint32_t> outer_group_node_ids;
@@ -1486,6 +1490,15 @@ uint32_t move_outer_group_operations_up(StdVector<uint32_t> &order, const Progra
 		// 我们将 X 和 Z 视为外部组的起点。
 		bool is_outer_group =
 				node.type_id == VoxelGraphFunction::NODE_INPUT_X || node.type_id == VoxelGraphFunction::NODE_INPUT_Z;
+
+		// 除 X 和 Z 以外的输入没有依赖项，因此下面的检查会把它们算作外部组，
+		// 进而把所有使用它们的节点一起拖进去，使内部组始终为空，`use_xz_caching` 从不跳过任何操作。
+		const bool is_input = type_db.get_type(node.type_id).category == pg::CATEGORY_INPUT;
+
+		if (!is_outer_group && is_input) {
+			order_inner_group.push_back(node_id);
+			continue;
+		}
 
 		if (!is_outer_group) {
 			immediate_deps.clear();
@@ -1569,7 +1582,7 @@ CompilationResult Runtime::compile_preprocessed_graph(
 	StdVector<uint32_t> order;
 	compute_node_execution_order(order, graph, debug, type_db);
 
-	const uint32_t inner_group_start_index = move_outer_group_operations_up(order, graph);
+	const uint32_t inner_group_start_index = move_outer_group_operations_up(order, graph, type_db);
 
 	struct MemoryHelper {
 		StdVector<BufferSpec> &buffer_specs;
@@ -1649,6 +1662,8 @@ CompilationResult Runtime::compile_preprocessed_graph(
 		node_id_to_dependency_graph.insert(std::make_pair(node_id, dg_node_index));
 	}
 
+	bool default_execution_map_inner_group_start_assigned = false;
+
 	// 按顺序遍历每个节点，并将它们转换为程序指令
 	for (size_t order_index = 0; order_index < order.size(); ++order_index) {
 		const uint32_t node_id = order[order_index];
@@ -1727,8 +1742,11 @@ CompilationResult Runtime::compile_preprocessed_graph(
 
 		VOXEL_ASSERT(node.type_id <= std::numeric_limits<uint16_t>::max());
 
-		if (order_index == inner_group_start_index) {
+		// 内部组可能以不产生操作的节点开头（如 Y 输入），因此必须在内部组的第一个操作处赋值，
+		// 而不是仅在其第一个节点处。
+		if (order_index >= inner_group_start_index && !default_execution_map_inner_group_start_assigned) {
 			program.default_execution_map.inner_group_start_index = program.default_execution_map.operations.size();
+			default_execution_map_inner_group_start_assigned = true;
 		}
 		program.default_execution_map.operations.push_back(
 				ExecutionMap::OperationInfo{ uint16_t(operations.size()), 0 }

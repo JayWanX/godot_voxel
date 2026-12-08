@@ -608,10 +608,15 @@ TaskPriority MeshBlockTask::get_priority() {
 }
 
 bool MeshBlockTask::is_cancelled() {
+	// 无论如何都检查这一项，因为目前地形销毁时似乎不会取消 token。
+	if (!meshing_dependency->valid) {
+		return true;
+	}
+	// 某些地形/流式系统可能会用到它
 	if (cancellation_token.is_valid()) {
 		return cancellation_token.is_cancelled();
 	}
-	return !meshing_dependency->valid || _too_far;
+	return _too_far;
 }
 
 void MeshBlockTask::apply_result() {

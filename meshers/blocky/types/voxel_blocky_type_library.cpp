@@ -79,7 +79,9 @@ void VoxelBlockyTypeLibrary::bake() {
 			// 在 ID 映射中查找现有槽位。如果找到，使用预先分配的索引。
 			if (!find(to_span_const(_id_map), id, model_index)) {
 				// 如果未找到，则挑选一个空槽位（如果有）
-				if (!find(to_span_const(_id_map), VoxelID(), model_index)) {
+				if (find(to_span_const(_id_map), VoxelID(), model_index)) {
+					_id_map[model_index] = id;
+				} else {
 					// 如果仍未找到，则在末尾分配一个新索引
 					model_index = _baked_data.models.size();
 					_baked_data.models.push_back(blocky::BakedModel());
@@ -147,7 +149,9 @@ void VoxelBlockyTypeLibrary::update_id_map(StdVector<VoxelID> &id_map, StdVector
 			// 在 ID 映射中查找现有槽位。如果找到，使用预先分配的索引。
 			if (!find(to_span_const(id_map), id, model_index)) {
 				// 如果未找到，则挑选一个空槽位（如果有）
-				if (!find(to_span_const(id_map), VoxelID(), model_index)) {
+				if (find(to_span_const(id_map), VoxelID(), model_index)) {
+					id_map[model_index] = id;
+				} else {
 					// 如果仍未找到，则在末尾分配一个新索引
 					model_index = id_map.size();
 					id_map.push_back(id);

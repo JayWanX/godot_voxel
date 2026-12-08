@@ -2,6 +2,7 @@
 #include "../../util/containers/fixed_array.h"
 #include "../../util/containers/span.h"
 #include "../../util/godot/classes/image.h"
+#include "../../util/math/vector2i.h"
 #include <core/object/class_db.h>
 
 
@@ -69,8 +70,17 @@ VoxelGenerator::Result VoxelGeneratorImage::generate_block(VoxelGenerator::Voxel
 
 	Result result;
 
-	ERR_FAIL_COND_V(params.image.is_null(), result);
+	if (params.image.is_null()) {
+		// 在编辑器里给地形赋一个新的生成器实例时会合法地走到这里，用户还没指定图像，
+		// 所以此时不该刷错误。
+		return result;
+	}
 	const Image &image = **params.image;
+
+	if (Vector2iUtil::is_empty_size(image.get_size())) {
+		VOXEL_PRINT_ERROR_ONCE("赋给生成器的图像尺寸为空。");
+		return result;
+	}
 
 	if (params.blur_enabled) {
 		result = VoxelGeneratorHeightmap::generate(

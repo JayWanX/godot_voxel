@@ -83,6 +83,27 @@ VoxelEngine::~VoxelEngine() {
 #ifdef VOXEL_ENABLE_GPU
 	_gpu_task_runner.stop();
 #endif
+
+	// 主线程任务可能仍处于待处理状态，例如游戏在地形卸载数据块后立即退出。
+	// 这里显式清理，而不是依赖成员析构顺序：时间分摊任务中的操作可能向另一个 runner 压入任务
+	// （销毁 mesh block 会压入 FreeMeshTask），若此时另一个 runner 已被销毁就会崩溃。
+	// 由于两个方向都可能发生，故循环 flush 直到两者都为空。
+	{
+		const unsigned int max_iterations = 100;
+		unsigned int iteration = 0;
+		while (_time_spread_task_runner.get_pending_count() != 0 || _progressive_task_runner.get_pending_count() != 0) {
+			if (iteration == max_iterations) {
+				// 任务之间不应无限互相压入，否则是任务本身的 bug。
+				VOXEL_PRINT_ERROR(
+						format("主线程任务在退出时经过 {} 次 flush 后仍待处理，它们可能在互相无限压入", max_iterations)
+				);
+				break;
+			}
+			_time_spread_task_runner.flush();
+			_progressive_task_runner.flush();
+			++iteration;
+		}
+	}
 }
 
 static bool auto_detect_threaded_graphics_resource_building_support() {
