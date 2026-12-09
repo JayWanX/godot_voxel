@@ -40,6 +40,14 @@ voxel_files = common.get_sources(env_voxel, env.editor_build)
 if env["voxel_sqlite"]:
 	env_sqlite = env_voxel.Clone()
 
+	# Linux 上必须先定义 _GNU_SOURCE，SQLite 才会启用 mremap（其 amalgamation
+	# 靠 __linux__ && _GNU_SOURCE 判定 HAVE_MREMAP）。CI 会在源文件顶部注入
+	# #include <pthread.h>，抢在 SQLite 内部定义 _GNU_SOURCE 之前锁定 glibc 的
+	# __USE_GNU，导致 mremap / MREMAP_MAYMOVE 未声明。命令行宏在翻译单元最前
+	# 生效，可规避该顺序问题。仅作用于 sqlite3.c 这一个翻译单元。
+	if env["platform"] == "linuxbsd":
+		env_sqlite.Append(CPPDEFINES=["_GNU_SOURCE"])
+
 	# 关闭 SQLite 的警告，因为 Clang 与 `warnings=extra` 下会产生不少警告。
 	env_sqlite.disable_warnings()
 
